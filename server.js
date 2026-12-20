@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { WebSocketServer } = require('ws');
 const Game = require('./public/game.js');
+const Deals = require('./deals.js');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const ROOM_TTL_MS = 30 * 60 * 1000; // Räume ohne verbundene Spieler werden nach 30 min gelöscht
@@ -59,7 +60,7 @@ function createGameServer() {
   const rooms = new Map();
 
   function newRound(room) {
-    room.seed = newSeed();
+    room.seed = Deals.pickSeed(room.luck, room.difficulty, newSeed);
     room.round += 1;
     room.status = 'playing';
     room.startedAt = Date.now();
@@ -125,6 +126,7 @@ function createGameServer() {
         round: room.round,
         status: room.status,
         difficulty: room.difficulty,
+        luck: room.luck,
         startedAt: room.startedAt,
         now: Date.now(),
         slot,
@@ -147,13 +149,14 @@ function createGameServer() {
 
     let room = rooms.get(code);
     if (!room) {
-      // Wer das Spiel eröffnet, legt die Schwierigkeit fest
+      // Wer das Spiel eröffnet, legt Schwierigkeit und Kartenglück fest
       room = {
         code,
         players: [],
         round: 0,
         status: 'waiting',
         difficulty: Game.normalizeDifficulty(msg.difficulty),
+        luck: Game.normalizeLuck(msg.luck),
         result: null,
         rematch: new Set(),
         lastActivity: Date.now(),
@@ -229,12 +232,13 @@ function createGameServer() {
       return broadcast(room);
     }
 
-    if (msg.t === 'difficulty') {
+    if (msg.t === 'difficulty' || msg.t === 'luck') {
       // Nur vor dem Start oder zwischen zwei Runden änderbar; bereits angefragte Revanchen verfallen
       if (room.status === 'playing') return;
-      const level = Game.normalizeDifficulty(msg.level);
-      if (level === room.difficulty) return;
-      room.difficulty = level;
+      const field = msg.t === 'difficulty' ? 'difficulty' : 'luck';
+      const level = field === 'difficulty' ? Game.normalizeDifficulty(msg.level) : Game.normalizeLuck(msg.level);
+      if (level === room[field]) return;
+      room[field] = level;
       room.rematch = new Set();
       return broadcast(room);
     }

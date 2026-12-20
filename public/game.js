@@ -32,6 +32,18 @@
   };
   const DEFAULT_DIFFICULTY = 'easy';
 
+  // Kartenglück: steuert, welche Verteilung der Server auswählt (Regeln bleiben gleich)
+  const LUCK = {
+    good: { label: 'Gut', desc: 'Günstige Verteilung, vom Server auf Lösbarkeit geprüft' },
+    random: { label: 'Zufällig', desc: 'Normal gemischt' },
+    bad: { label: 'Schlecht', desc: 'Asse und kleine Karten liegen tief – nicht immer lösbar' },
+  };
+  const DEFAULT_LUCK = 'random';
+
+  function normalizeLuck(level) {
+    return typeof level === 'string' && Object.prototype.hasOwnProperty.call(LUCK, level) ? level : DEFAULT_LUCK;
+  }
+
   function normalizeDifficulty(level) {
     return typeof level === 'string' && Object.prototype.hasOwnProperty.call(DIFFICULTIES, level) ? level : DEFAULT_DIFFICULTY;
   }
@@ -312,6 +324,9 @@
     DIFFICULTIES,
     DEFAULT_DIFFICULTY,
     normalizeDifficulty,
+    LUCK,
+    DEFAULT_LUCK,
+    normalizeLuck,
     drawCount,
     redealsLeft,
     isRed,
