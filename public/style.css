@@ -270,19 +270,19 @@ button:disabled { opacity: 0.5; cursor: default; }
 
 /* Kompakte Karten (kleine Bildschirme): Zahl + Farbe groß nebeneinander im sichtbaren Streifen */
 .compact .card .corner {
-  top: 3%;
-  left: 6%;
+  top: 2%;
+  left: 5%;
   flex-direction: row;
   align-items: center;
-  gap: 0.04em;
-  font-size: calc(var(--cw) * 0.36);
-  letter-spacing: -0.04em;
+  gap: 0.02em;
+  font-size: calc(var(--cw) * 0.46);
+  letter-spacing: -0.06em;
 }
 .compact .card .corner .st { font-size: 1em; letter-spacing: 0; }
-.compact .card .corner .suit { width: 0.78em; height: 0.78em; }
+.compact .card .corner .suit { width: 0.8em; height: 0.8em; }
 .compact .card .corner.br { display: none; }
-.compact .card .big { font-size: calc(var(--cw) * 0.62); padding-top: 34%; }
-.compact .card.court .face { top: 30%; height: 70%; }
+.compact .card .big { font-size: calc(var(--cw) * 0.8); padding-top: 38%; }
+.compact .card.court .face { top: 36%; height: 64%; }
 .compact .slot-label { font-size: calc(var(--cw) * 0.5); }
 
 .ghost {
