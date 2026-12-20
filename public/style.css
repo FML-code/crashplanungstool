@@ -285,6 +285,73 @@ button:disabled { opacity: 0.5; cursor: default; }
 .compact .card.court .face { top: 36%; height: 64%; }
 .compact .slot-label { font-size: calc(var(--cw) * 0.5); }
 
+/* ---------- Tipp ---------- */
+.hint-btn {
+  background: linear-gradient(135deg, #fff3b0, var(--accent) 60%, #f0a81c);
+  color: #3a2a00;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+}
+.hint-btn:hover:not(:disabled) { filter: brightness(1.06); }
+.hint-btn .bulb { display: inline-block; }
+.hint-btn.thinking .bulb { animation: bulb 0.6s ease-out; }
+@keyframes bulb {
+  0% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 0 rgba(255, 230, 120, 0)); }
+  40% { transform: scale(1.45) rotate(-12deg); filter: drop-shadow(0 0 10px rgba(255, 230, 120, 1)); }
+  100% { transform: scale(1) rotate(0); filter: drop-shadow(0 0 0 rgba(255, 230, 120, 0)); }
+}
+.card.hint-src {
+  box-shadow: 0 0 0 calc(var(--cw) * 0.035) var(--accent), 0 0 calc(var(--cw) * 0.18) calc(var(--cw) * 0.04) rgba(255, 207, 74, 0.85);
+  animation: hintPulse 0.8s ease-in-out infinite alternate;
+}
+@keyframes hintPulse {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(var(--cw) * -0.06)); }
+}
+.pile.hint-target { outline: 3px dashed var(--accent); outline-offset: 3px; animation: hintTarget 0.8s ease-in-out infinite alternate; }
+@keyframes hintTarget {
+  from { outline-color: rgba(255, 207, 74, 0.35); }
+  to { outline-color: rgba(255, 207, 74, 1); }
+}
+.pile.stock.hint-tap::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  border: 3px solid var(--accent);
+  animation: hintRipple 1s ease-out infinite;
+  pointer-events: none;
+  z-index: 3;
+}
+@keyframes hintRipple {
+  from { transform: scale(0.9); opacity: 1; }
+  to { transform: scale(1.35); opacity: 0; }
+}
+.hint-ghost {
+  position: fixed;
+  left: 0; top: 0;
+  pointer-events: none;
+  z-index: 900;
+  filter: drop-shadow(0 12px 16px rgba(0, 0, 0, 0.45));
+}
+.hint-ghost .card { position: absolute; box-shadow: 0 0 0 2px var(--accent), 0 0 16px rgba(255, 207, 74, 0.9); }
+.hint-sparkle {
+  position: fixed;
+  width: 10px; height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff 0 30%, var(--accent) 60%, transparent 70%);
+  pointer-events: none;
+  z-index: 901;
+}
+.res-hints { font-size: 0.9rem; min-height: 0; }
+.res-hints:empty { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .card.hint-src, .pile.hint-target, .pile.stock.hint-tap::after, .hint-btn.thinking .bulb { animation: none; }
+}
+
 .ghost {
   position: fixed;
   left: 0; top: 0;
@@ -362,6 +429,22 @@ button:disabled { opacity: 0.5; cursor: default; }
   .topbar { padding: 6px 8px; }
   .tb-left .badge:nth-child(3) { display: none; }
   .scoreline { order: -1; width: 100%; justify-content: center; }
+  /* Tipp als runder Knopf unten rechts, gut mit dem Daumen erreichbar */
+  .tb-right .hint-btn {
+    position: fixed;
+    right: 16px;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    width: 60px; height: 60px;
+    padding: 0;
+    border-radius: 50%;
+    justify-content: center;
+    font-size: 1.7rem;
+    z-index: 400;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4), 0 0 0 3px rgba(255, 255, 255, 0.25);
+  }
+  .tb-right .hint-btn .lbl { display: none; }
+  .tb-right .hint-btn:disabled { display: none; }
+  .toast { bottom: calc(92px + env(safe-area-inset-bottom)); }
   .tb-left, .tb-right { flex: 1; }
   .tb-right { justify-content: flex-end; }
 }

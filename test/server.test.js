@@ -229,3 +229,36 @@ test('Kartenglück wird vom Eröffner gewählt und bestimmt die Verteilung', asy
   a.ws.close();
   b.ws.close();
 });
+
+test('Tipps werden gezählt und dem Gegner angezeigt', async (t) => {
+  const { server, wss } = await start(0);
+  const port = server.address().port;
+  t.after(() => {
+    wss.clients.forEach((c) => c.terminate());
+    server.close();
+  });
+  const a = client(port);
+  const b = client(port);
+  await Promise.all([a.open(), b.open()]);
+  a.send({ t: 'join', code: 'HINT-1', name: 'A' });
+  b.send({ t: 'join', code: 'HINT-1', name: 'B' });
+  const s0 = await a.next((m) => m.t === 'state' && m.status === 'playing');
+  assert.strictEqual(s0.you.hints, 0);
+  a.send({ t: 'hint' });
+  a.send({ t: 'hint' });
+  const sb = await b.next((m) => m.t === 'state' && m.opp && m.opp.hints === 2);
+  assert.strictEqual(sb.you.hints, 0);
+  // Nach dem Beenden zählen Tipps nicht mehr
+  a.send({ t: 'resign' });
+  a.send({ t: 'hint' });
+  b.send({ t: 'resign' });
+  const over = await a.next((m) => m.t === 'state' && m.status === 'over');
+  assert.strictEqual(over.you.hints, 2);
+  // Neue Runde beginnt wieder bei 0
+  a.send({ t: 'rematch' });
+  b.send({ t: 'rematch' });
+  const r2 = await a.next((m) => m.t === 'state' && m.round === 2 && m.status === 'playing');
+  assert.strictEqual(r2.you.hints, 0);
+  a.ws.close();
+  b.ws.close();
+});
