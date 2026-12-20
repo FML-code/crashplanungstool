@@ -283,7 +283,7 @@
     shown.forEach((card, i) => {
       const c = cardEl(card);
       c.style.top = '0';
-      if (fan) c.style.left = `calc(var(--cw) * ${((container.classList.contains('compact') ? 0.6 : 0.24) * i).toFixed(2)})`;
+      if (fan) c.style.left = `calc(var(--cw) * ${((container.classList.contains('compact') ? 0.54 : 0.24) * i).toFixed(2)})`;
       if (i === shown.length - 1) {
         c.dataset.pile = 'waste';
         if (interactive) c.classList.add('movable');
@@ -320,7 +320,7 @@
       const upCount = pile.filter((c) => c.up).length;
       // Kompakte (kleine) Karten weiter auffächern, damit Zahl und Farbe lesbar bleiben
       const stepUp = container.classList.contains('compact')
-        ? upCount > 12 ? 0.36 : upCount > 9 ? 0.4 : 0.46
+        ? upCount > 12 ? 0.44 : upCount > 9 ? 0.5 : 0.56
         : upCount > 12 ? 0.2 : upCount > 9 ? 0.24 : 0.3;
       let offset = 0;
       pile.forEach((card, ci) => {
