@@ -38,6 +38,7 @@ docker run -p 3000:3000 solitaer-duell
 | `public/game.js` | Spielregeln (Klondike, 1 Karte ziehen) – wird von Server **und** Browser genutzt |
 | `server.js` | HTTP-Server für die statischen Dateien + WebSocket-Server (`/ws`) mit Räumen pro Code |
 | `public/client.js` | Oberfläche, Drag & Drop, Verbindung |
+| `public/faces.js` | Bilder für Bube, Dame und König (selbst gezeichnete SVGs) |
 | `public/index.html`, `public/style.css` | Layout (Desktop & Mobil) |
 
 Der Server ist maßgeblich: Er mischt mit einem gemeinsamen Seed, prüft jeden Zug und schickt den Clients nur die aufgedeckten Karten – verdeckte Karten lassen sich also nicht im Browser auslesen. Der Client führt Züge zusätzlich sofort lokal aus, damit sich das Spiel ohne Verzögerung anfühlt.

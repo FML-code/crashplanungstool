@@ -2,7 +2,10 @@
 (function () {
   'use strict';
   const G = window.SolitaireGame;
+  const F = window.SolitaireFaces;
   const $ = (sel) => document.querySelector(sel);
+
+  document.body.insertAdjacentHTML('afterbegin', F.sprite());
 
   // ---------- Zustand ----------
   let ws = null;
@@ -171,11 +174,12 @@
       el.className = 'card back';
       return el;
     }
-    el.className = 'card ' + (G.isRed(card) ? 'red' : 'black');
+    el.className = 'card ' + (G.isRed(card) ? 'red' : 'black') + (F.has(card) ? ' court' : '');
     const rk = G.RANK_LABELS[card.r];
     const st = G.SUIT_SYMBOLS[card.s];
     el.innerHTML =
       `<div class="corner"><span class="rk">${rk}</span><span class="st">${st}</span></div>` +
+      (F.has(card) ? F.markup(card) : '') +
       `<div class="big">${st}</div>` +
       `<div class="corner br"><span class="rk">${rk}</span><span class="st">${st}</span></div>`;
     el.title = G.cardLabel(card);

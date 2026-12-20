@@ -202,6 +202,10 @@ button:disabled { opacity: 0.5; cursor: default; }
   font-size: calc(var(--cw) * 0.55);
   padding-top: 12%;
 }
+/* Bildkarten: Motiv statt großem Farbsymbol (im Mini-Spielfeld zu klein, dort bleibt das Symbol) */
+.card .face { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.board.mini .card .face { display: none; }
+.board:not(.mini) .card.court .big, .ghost .card.court .big { display: none; }
 .card.back {
   background:
     repeating-linear-gradient(45deg, rgba(255,255,255,0.13) 0 4px, transparent 4px 8px),
