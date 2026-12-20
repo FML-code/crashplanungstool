@@ -6,6 +6,9 @@
  *   stock:       Nachziehstapel (verdeckt), letztes Element = oberste Karte
  *   waste:       Ablagestapel (offen), letztes Element = oberste Karte
  *   foundations: 4 Zielstapel, fest einer Farbe zugeordnet (SUITS-Reihenfolge)
+ *   draw:        Anzahl Karten pro Ziehen (1 oder 3)
+ *   maxRedeals:  wie oft der Ablagestapel umgedreht werden darf (null = unbegrenzt)
+ *   redeals:     wie oft bereits umgedreht wurde
  *
  * Karte: { s: 'S'|'H'|'D'|'C', r: 1..13, up: boolean }
  * Verdeckte Karten werden für Clients als { up: false } (ohne s/r) übertragen.
@@ -20,6 +23,28 @@
   const SUIT_SYMBOLS = { S: '♠', H: '♥', D: '♦', C: '♣' };
   const RANK_LABELS = [null, 'A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'B', 'D', 'K'];
   const TOTAL_CARDS = 52;
+
+  // Schwierigkeitsstufen: Karten pro Ziehen und erlaubtes Umdrehen des Ablagestapels
+  const DIFFICULTIES = {
+    easy: { label: 'Leicht', draw: 1, maxRedeals: null, desc: '1 Karte ziehen, beliebig oft umdrehen' },
+    medium: { label: 'Mittel', draw: 3, maxRedeals: null, desc: '3 Karten ziehen, beliebig oft umdrehen' },
+    hard: { label: 'Schwer', draw: 3, maxRedeals: 2, desc: '3 Karten ziehen, nur 2× umdrehen' },
+  };
+  const DEFAULT_DIFFICULTY = 'easy';
+
+  function normalizeDifficulty(level) {
+    return typeof level === 'string' && Object.prototype.hasOwnProperty.call(DIFFICULTIES, level) ? level : DEFAULT_DIFFICULTY;
+  }
+
+  function drawCount(state) {
+    return state.draw === 3 ? 3 : 1;
+  }
+
+  /** Wie oft der Ablagestapel noch umgedreht werden darf (Infinity = unbegrenzt). */
+  function redealsLeft(state) {
+    if (state.maxRedeals === null || state.maxRedeals === undefined) return Infinity;
+    return Math.max(0, state.maxRedeals - (state.redeals || 0));
+  }
 
   function isRed(card) {
     return card.s === 'H' || card.s === 'D';
@@ -48,7 +73,8 @@
     return deck;
   }
 
-  function deal(seed) {
+  function deal(seed, difficulty) {
+    const level = DIFFICULTIES[normalizeDifficulty(difficulty)];
     const deck = shuffledDeck(seed);
     const tableau = [];
     for (let i = 0; i < 7; i++) {
@@ -63,6 +89,9 @@
       waste: [],
       foundations: [[], [], [], []],
       moves: 0,
+      draw: level.draw,
+      maxRedeals: level.maxRedeals,
+      redeals: 0,
     };
   }
 
@@ -121,6 +150,7 @@
     if (!move || typeof move !== 'object') return 'Ungültiger Zug';
     if (move.type === 'draw') {
       if (!state.stock.length && !state.waste.length) return 'Kein Nachziehstapel mehr';
+      if (!state.stock.length && redealsLeft(state) <= 0) return 'Der Stapel darf nicht mehr umgedreht werden';
       return null;
     }
     if (move.type !== 'move') return 'Unbekannter Zug';
@@ -154,9 +184,12 @@
 
     if (move.type === 'draw') {
       if (state.stock.length) {
-        const c = state.stock.pop();
-        c.up = true;
-        state.waste.push(c);
+        const n = Math.min(drawCount(state), state.stock.length);
+        for (let i = 0; i < n; i++) {
+          const c = state.stock.pop();
+          c.up = true;
+          state.waste.push(c);
+        }
       } else {
         // Ablagestapel zurück auf den Nachziehstapel drehen
         while (state.waste.length) {
@@ -164,6 +197,7 @@
           c.up = false;
           state.stock.push(c);
         }
+        state.redeals = (state.redeals || 0) + 1;
       }
       state.moves++;
       return { ok: true };
@@ -260,6 +294,9 @@
       waste: state.waste.map(hide),
       foundations: state.foundations.map((f) => f.map(hide)),
       moves: state.moves,
+      draw: drawCount(state),
+      maxRedeals: state.maxRedeals === undefined ? null : state.maxRedeals,
+      redeals: state.redeals || 0,
     };
   }
 
@@ -272,6 +309,11 @@
     SUIT_SYMBOLS,
     RANK_LABELS,
     TOTAL_CARDS,
+    DIFFICULTIES,
+    DEFAULT_DIFFICULTY,
+    normalizeDifficulty,
+    drawCount,
+    redealsLeft,
     isRed,
     mulberry32,
     shuffledDeck,

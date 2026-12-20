@@ -101,3 +101,66 @@ test('publicView verrät keine verdeckten Karten', () => {
   assert.ok(v.tableau[6].slice(0, 6).every((c) => c.s === undefined));
   assert.ok(v.tableau[6][6].s);
 });
+
+test('Schwierigkeit: Standard ist Leicht, unbekannte Werte fallen darauf zurück', () => {
+  const s = G.deal(5);
+  assert.strictEqual(s.draw, 1);
+  assert.strictEqual(s.maxRedeals, null);
+  assert.strictEqual(G.normalizeDifficulty('hard'), 'hard');
+  assert.strictEqual(G.normalizeDifficulty('toString'), 'easy');
+  assert.strictEqual(G.normalizeDifficulty('__proto__'), 'easy');
+  assert.strictEqual(G.normalizeDifficulty(undefined), 'easy');
+  // Gleicher Seed -> gleiche Verteilung, unabhängig von der Stufe
+  assert.deepStrictEqual(G.deal(5, 'hard').tableau, s.tableau);
+});
+
+test('Mittel: es werden 3 Karten gezogen, der Rest am Ende einzeln', () => {
+  const s = G.deal(11, 'medium');
+  const expected = s.stock.slice(-3).reverse().map((c) => c.s + c.r);
+  assert.ok(G.applyMove(s, { type: 'draw' }).ok);
+  assert.strictEqual(s.waste.length, 3);
+  assert.deepStrictEqual(s.waste.map((c) => c.s + c.r), expected);
+  assert.ok(s.waste.every((c) => c.up));
+  for (let i = 0; i < 7; i++) G.applyMove(s, { type: 'draw' });
+  assert.strictEqual(s.stock.length, 0);
+  assert.strictEqual(s.waste.length, 24);
+  // beliebig oft umdrehen
+  for (let k = 0; k < 5; k++) {
+    assert.ok(G.applyMove(s, { type: 'draw' }).ok);
+    while (s.stock.length) G.applyMove(s, { type: 'draw' });
+  }
+  assert.strictEqual(G.redealsLeft(s), Infinity);
+
+  const t = empty();
+  t.draw = 3;
+  t.stock = [card('S', 1, false), card('S', 2, false)];
+  assert.ok(G.applyMove(t, { type: 'draw' }).ok);
+  assert.strictEqual(t.waste.length, 2);
+  assert.strictEqual(G.top(t.waste).r, 1);
+});
+
+test('Schwer: Ablagestapel darf nur zweimal umgedreht werden', () => {
+  const s = G.deal(3, 'hard');
+  const drawAll = () => {
+    while (s.stock.length) assert.ok(G.applyMove(s, { type: 'draw' }).ok);
+  };
+  drawAll();
+  assert.strictEqual(G.redealsLeft(s), 2);
+  assert.ok(G.applyMove(s, { type: 'draw' }).ok);
+  drawAll();
+  assert.ok(G.applyMove(s, { type: 'draw' }).ok);
+  assert.strictEqual(G.redealsLeft(s), 0);
+  drawAll();
+  const r = G.applyMove(s, { type: 'draw' });
+  assert.ok(!r.ok);
+  assert.match(r.error, /umgedreht/);
+  // Ablagestapel bleibt spielbar
+  assert.strictEqual(s.waste.length, 24);
+
+  // Die öffentliche Sicht enthält die Regeln, damit der Browser Züge selbst prüfen kann
+  const v = G.publicView(s);
+  assert.strictEqual(v.draw, 3);
+  assert.strictEqual(v.maxRedeals, 2);
+  assert.strictEqual(v.redeals, 2);
+  assert.ok(G.validateMove(v, { type: 'draw' }));
+});

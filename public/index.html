@@ -23,6 +23,11 @@
             <button type="button" id="gen-code" class="secondary" title="Zufälligen Code erzeugen">🎲</button>
           </div>
         </label>
+        <div class="field">
+          <span>Schwierigkeit</span>
+          <div class="diff-picker" id="login-diff" role="radiogroup" aria-label="Schwierigkeit"></div>
+          <small class="diff-desc" id="login-diff-desc"></small>
+        </div>
         <button type="submit" class="primary">Spielen</button>
         <p id="login-error" class="error" role="alert"></p>
       </form>
@@ -34,6 +39,7 @@
           <li>Wer zuerst alle 52 Karten auf den Zielstapeln hat, gewinnt.</li>
           <li>Kommst du nicht weiter, klicke auf <b>„Ich komme nicht weiter“</b>. Haben beide beendet, gewinnt, wer mehr Karten abgelegt hat (bei Gleichstand: wer diesen Stand früher erreicht hat).</li>
           <li>Karten ziehen &amp; ablegen – oder einfach antippen, dann springt die Karte an den besten Platz.</li>
+          <li><b>Schwierigkeit:</b> Leicht = 1 Karte ziehen, beliebig oft umdrehen · Mittel = 3 Karten ziehen · Schwer = 3 Karten ziehen, der Stapel darf nur 2× umgedreht werden. Wer das Spiel eröffnet, legt sie fest; vor jeder Revanche kann sie geändert werden.</li>
         </ul>
       </details>
     </div>
@@ -46,6 +52,9 @@
       <h2>Warte auf deinen Gegner …</h2>
       <p>Teile diesen Code:</p>
       <div class="big-code" id="wait-code"></div>
+      <p class="diff-label">Schwierigkeit</p>
+      <div class="diff-picker" id="wait-diff" role="radiogroup" aria-label="Schwierigkeit"></div>
+      <p class="diff-desc" id="wait-diff-desc"></p>
       <div class="btn-row">
         <button id="copy-link" class="secondary">Link kopieren</button>
         <button class="secondary leave-btn">Abbrechen</button>
@@ -60,6 +69,7 @@
         <span class="badge" title="Spiel-Code">Code <b id="g-code"></b></span>
         <span class="badge" title="Spielzeit">⏱ <b id="g-timer">0:00</b></span>
         <span class="badge" title="Züge">Züge <b id="g-moves">0</b></span>
+        <span class="badge" id="g-diff" title="Schwierigkeit"></span>
       </div>
       <div class="scoreline">
         <span class="me"><span id="g-myname"></span> <b id="g-myscore">0</b></span>
@@ -97,6 +107,8 @@
         <h2 id="res-title"></h2>
         <p id="res-text"></p>
         <div class="res-scores" id="res-scores"></div>
+        <p class="diff-label">Schwierigkeit der nächsten Runde</p>
+        <div class="diff-picker light" id="res-diff" role="radiogroup" aria-label="Schwierigkeit der nächsten Runde"></div>
         <div class="btn-row">
           <button id="btn-rematch" class="primary">Revanche</button>
           <button class="secondary leave-btn">Verlassen</button>

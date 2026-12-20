@@ -23,6 +23,8 @@
   let syncSeq = true;
   let round = 0;
   let clockOffset = 0;
+  let loginDifficulty = G.normalizeDifficulty(localStorage.getItem('solitaire-difficulty'));
+  let diffNotice = false; // nach dem Beitritt einmal melden, falls der Raum eine andere Stufe hat
 
   // ---------- Hilfsfunktionen ----------
   function showScreen(id) {
@@ -48,6 +50,33 @@
     return w + Math.floor(10 + Math.random() * 90);
   }
 
+  function diffLabel(level) {
+    return G.DIFFICULTIES[G.normalizeDifficulty(level)].label;
+  }
+
+  function diffDesc(level) {
+    return G.DIFFICULTIES[G.normalizeDifficulty(level)].desc;
+  }
+
+  // Auswahl der Schwierigkeit als Umschalter mit drei Knöpfen
+  function buildPicker(el, onPick) {
+    el.innerHTML = '';
+    for (const [key, d] of Object.entries(G.DIFFICULTIES)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.level = key;
+      b.textContent = d.label;
+      b.title = d.desc;
+      b.setAttribute('role', 'radio');
+      b.addEventListener('click', () => onPick(key));
+      el.appendChild(b);
+    }
+  }
+
+  function setPicker(el, level) {
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.level === level)));
+  }
+
   function shareLink() {
     return location.origin + location.pathname + '?code=' + encodeURIComponent(code);
   }
@@ -59,7 +88,7 @@
     ws = new WebSocket(proto + '//' + location.host + '/ws');
     ws.onopen = () => {
       reconnectDelay = 500;
-      ws.send(JSON.stringify({ t: 'join', code, name, token: localStorage.getItem(tokenKey(code)) }));
+      ws.send(JSON.stringify({ t: 'join', code, name, difficulty: loginDifficulty, token: localStorage.getItem(tokenKey(code)) }));
     };
     ws.onmessage = (ev) => {
       let msg;
@@ -133,7 +162,14 @@
   }
 
   function onState(msg) {
+    const prev = server;
     server = msg;
+    if (diffNotice && msg.difficulty !== loginDifficulty) {
+      toast(`Dieses Spiel läuft auf „${diffLabel(msg.difficulty)}“ – das hat der Eröffner festgelegt.`);
+    } else if (prev && prev.difficulty !== msg.difficulty && msg.status !== 'playing') {
+      toast(`Schwierigkeit geändert: ${diffLabel(msg.difficulty)}`);
+    }
+    diffNotice = false;
     clockOffset = msg.now - Date.now();
     if (syncSeq) {
       seq = Math.max(seq, msg.ack || 0);
@@ -141,6 +177,8 @@
     }
     if (msg.status === 'waiting') {
       $('#wait-code').textContent = msg.code;
+      setPicker($('#wait-diff'), msg.difficulty);
+      $('#wait-diff-desc').textContent = diffDesc(msg.difficulty);
       showScreen('waiting');
       return;
     }
@@ -163,6 +201,13 @@
     send({ t: 'move', move, seq });
     renderMine();
     return true;
+  }
+
+  function drawCard() {
+    if (sendMove({ type: 'draw' })) return;
+    if (myView && !myView.stock.length && myView.waste.length && G.redealsLeft(myView) <= 0) {
+      toast('Der Stapel darf nicht mehr umgedreht werden.');
+    }
   }
 
   // ---------- Rendering ----------
@@ -202,23 +247,31 @@
     const stock = pileEl('stock', undefined, 'slot');
     stock.style.gridColumn = '1';
     stock.style.gridRow = '1';
+    const redeals = G.redealsLeft(view);
     if (view.stock.length) {
       const c = cardEl({ up: false });
       c.style.top = '0';
       stock.appendChild(c);
     } else if (view.waste.length) {
-      stock.insertAdjacentHTML('beforeend', '<div class="slot-label">↻</div>');
+      stock.insertAdjacentHTML('beforeend', `<div class="slot-label">${redeals > 0 ? '↻' : '✕'}</div>`);
+      if (redeals <= 0) stock.classList.add('exhausted');
+    }
+    if (interactive && Number.isFinite(redeals) && (view.stock.length || view.waste.length)) {
+      stock.insertAdjacentHTML('beforeend', `<div class="redeal-count">${redeals}×</div>`);
+      stock.title = redeals > 0 ? `Stapel darf noch ${redeals}× umgedreht werden` : 'Stapel darf nicht mehr umgedreht werden';
     }
     container.appendChild(stock);
 
-    // Ablagestapel (oberste Karte)
+    // Ablagestapel: oberste Karte; beim Ziehen von 3 Karten die letzten drei aufgefächert
     const waste = pileEl('waste', undefined, 'slot');
     waste.style.gridColumn = '2';
     waste.style.gridRow = '1';
-    const shown = view.waste.slice(-2);
+    const fan = G.drawCount(view) === 3;
+    const shown = view.waste.slice(fan ? -3 : -2);
     shown.forEach((card, i) => {
       const c = cardEl(card);
       c.style.top = '0';
+      if (fan) c.style.left = `calc(var(--cw) * ${(0.24 * i).toFixed(2)})`;
       if (i === shown.length - 1) {
         c.dataset.pile = 'waste';
         if (interactive) c.classList.add('movable');
@@ -292,6 +345,8 @@
     if (!server) return;
     const s = server;
     $('#g-code').textContent = s.code;
+    $('#g-diff').textContent = diffLabel(s.difficulty);
+    $('#g-diff').title = 'Schwierigkeit: ' + diffDesc(s.difficulty);
     $('#g-myname').textContent = s.you.name;
     renderMine();
 
@@ -346,6 +401,7 @@
     };
     $('#res-text').textContent = texts[r.reason] || '';
     $('#res-scores').textContent = `${myName} ${r.scores[s.slot]} : ${r.scores[1 - s.slot]} ${oppName}`;
+    setPicker($('#res-diff'), s.difficulty);
     const rb = $('#btn-rematch');
     rb.disabled = s.rematch.you;
     rb.textContent = s.rematch.you ? 'Warte auf Gegner …' : 'Revanche';
@@ -384,7 +440,7 @@
     const stockEl = e.target.closest('.pile.stock');
     if (stockEl) {
       e.preventDefault();
-      sendMove({ type: 'draw' });
+      drawCard();
       return;
     }
     const cardNode = e.target.closest('.card.movable');
@@ -502,6 +558,7 @@
     code = $('#code').value.trim().toUpperCase();
     if (!name || !code) return;
     localStorage.setItem('solitaire-name', name);
+    diffNotice = true;
     $('#login-error').textContent = '';
     leaving = false;
     joined = false;
@@ -551,9 +608,22 @@
   window.addEventListener('keydown', (e) => {
     if (e.code === 'Space' && $('#game').classList.contains('active') && document.activeElement === document.body) {
       e.preventDefault();
-      sendMove({ type: 'draw' });
+      drawCard();
     }
   });
+
+  // Schwierigkeit: beim Anmelden lokal wählen, im Warteraum und vor der Revanche für den Raum ändern
+  function pickLoginDifficulty(level) {
+    loginDifficulty = level;
+    localStorage.setItem('solitaire-difficulty', level);
+    setPicker($('#login-diff'), level);
+    $('#login-diff-desc').textContent = diffDesc(level) + ' – gilt, wenn du das Spiel eröffnest.';
+  }
+  buildPicker($('#login-diff'), pickLoginDifficulty);
+  pickLoginDifficulty(loginDifficulty);
+  const changeRoomDifficulty = (level) => send({ t: 'difficulty', level });
+  buildPicker($('#wait-diff'), changeRoomDifficulty);
+  buildPicker($('#res-diff'), changeRoomDifficulty);
 
   // ---------- Start ----------
   const params = new URLSearchParams(location.search);
