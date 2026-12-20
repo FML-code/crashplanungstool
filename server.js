@@ -69,6 +69,7 @@ function createGameServer() {
     for (const p of room.players) {
       p.state = Game.deal(room.seed, room.difficulty);
       p.done = false;
+      p.hints = 0;
       p.reachedAt = { 0: room.startedAt }; // Zeitpunkt, an dem eine Kartenzahl zum ersten Mal erreicht wurde
       p.finishedAt = null;
     }
@@ -107,6 +108,7 @@ function createGameServer() {
       score: Game.foundationCount(p.state),
       moves: p.state.moves,
       done: p.done,
+      hints: p.hints || 0,
       connected: p.connected,
       canAuto: Game.canAutoComplete(p.state),
     };
@@ -221,6 +223,13 @@ function createGameServer() {
         player.finishedAt = Date.now();
       }
       checkGameOver(room);
+      return broadcast(room);
+    }
+
+    if (msg.t === 'hint') {
+      // Tipps werden nur gezählt (der Browser berechnet sie selbst) und dem Gegner angezeigt
+      if (room.status !== 'playing' || player.done) return;
+      player.hints = (player.hints || 0) + 1;
       return broadcast(room);
     }
 

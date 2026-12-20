@@ -34,6 +34,8 @@ Dazu spielt der Server (`deals.js`) vor jeder Runde 60 zufällige Verteilungen m
 
 Bedienung: Karten per Drag & Drop ziehen **oder antippen** – dann springt die Karte automatisch an den besten Platz (Zielstapel bevorzugt). Klick auf den Nachziehstapel bzw. Leertaste zieht eine Karte. Sind alle Karten aufgedeckt, erscheint „Automatisch beenden“.
 
+**💡 Tipp** (Knopf oben, auf dem Handy unten rechts, oder Taste H): Die vorgeschlagene Karte leuchtet auf und eine Kopie fliegt zum Ziel; ist Ziehen oder Umdrehen der beste Zug, pulsiert der Nachziehstapel. Der Tipp nutzt nur offen sichtbare Karten (zuerst Zielstapel, dann Züge, die verdeckte Karten freilegen, dann Ablagekarten, dann Ziehen). Gibt es keinen sinnvollen Zug mehr, weist er auf „Ich komme nicht weiter“ hin. Genutzte Tipps sieht der Gegner und sie stehen im Ergebnis.
+
 Den Spielstand des Gegners sieht man live als Mini-Spielfeld mit Fortschrittsbalken. Die Seite kann per Link `…/?code=TIGER42` geteilt werden; bei Verbindungsabbruch verbindet sich der Client automatisch neu und setzt das Spiel fort.
 
 ## Starten

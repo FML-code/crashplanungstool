@@ -262,6 +262,87 @@
     return emptyTarget;
   }
 
+  /**
+   * Tipp für den nächsten Zug. Nutzt nur offen sichtbare Karten (funktioniert also auch auf
+   * der publicView und verrät keine verdeckten Karten). Ergebnis:
+   *   { type: 'move', move, reason } | { type: 'draw' } | { type: 'redeal' } | { type: 'none' }
+   */
+  function findHint(state) {
+    const candidates = [];
+    const add = (score, move, reason) => {
+      if (!validateMove(state, move)) candidates.push({ score, move, reason });
+    };
+    const firstUp = (pile) => pile.findIndex((c) => c.up && c.s);
+    const kingWaiting = () => {
+      const w = top(state.waste);
+      if (isKnown(w) && w.r === 13) return true;
+      return state.tableau.some((p) => {
+        const i = firstUp(p);
+        return i > 0 && p[i].r === 13; // König mit verdeckten Karten darunter
+      });
+    };
+
+    // 1. Auf die Zielstapel
+    state.tableau.forEach((pile, ti) => {
+      const c = top(pile);
+      if (!isKnown(c)) return;
+      // Bonus, wenn dadurch eine verdeckte Karte aufgedeckt wird
+      const fu = firstUp(pile);
+      const reveals = fu === pile.length - 1 && fu > 0 ? 10 + fu : 0;
+      add(100 + reveals, { type: 'move', from: { pile: 'tableau', index: ti, cardIndex: pile.length - 1 }, to: { pile: 'foundation', index: foundationIndexFor(c) } }, 'foundation');
+    });
+    const w = top(state.waste);
+    if (isKnown(w)) add(95, { type: 'move', from: { pile: 'waste' }, to: { pile: 'foundation', index: foundationIndexFor(w) } }, 'foundation');
+
+    // 2. Offene Reihen verschieben, um verdeckte Karten aufzudecken (oder Platz für einen König)
+    state.tableau.forEach((pile, ti) => {
+      const base = firstUp(pile);
+      if (base < 0) return;
+      for (let t = 0; t < 7; t++) {
+        if (t === ti) continue;
+        const move = { type: 'move', from: { pile: 'tableau', index: ti, cardIndex: base }, to: { pile: 'tableau', index: t } };
+        if (base > 0) add(80 + base, move, 'reveal');
+        else if (pile[base].r !== 13 && kingWaiting()) add(50, move, 'empty');
+      }
+      // Teil einer Reihe verschieben, wenn die freigelegte Karte dann auf einen Zielstapel kann
+      for (let j = base + 1; j < pile.length; j++) {
+        const below = pile[j - 1];
+        if (!canPlaceOnFoundation(below, state.foundations[foundationIndexFor(below)], foundationIndexFor(below))) continue;
+        for (let t = 0; t < 7; t++) {
+          if (t !== ti) add(70, { type: 'move', from: { pile: 'tableau', index: ti, cardIndex: j }, to: { pile: 'tableau', index: t } }, 'free');
+        }
+      }
+    });
+
+    // 3. Ablagekarte ins Spielfeld
+    if (isKnown(w)) {
+      for (let t = 0; t < 7; t++) add(state.tableau[t].length ? 60 : 55, { type: 'move', from: { pile: 'waste' }, to: { pile: 'tableau', index: t } }, 'waste');
+    }
+
+    if (candidates.length) {
+      candidates.sort((a, b) => b.score - a.score);
+      const best = candidates[0];
+      return { type: 'move', move: best.move, reason: best.reason };
+    }
+
+    // 4. Ziehen bzw. Stapel umdrehen – Umdrehen nur, wenn danach eine Ablagekarte passt
+    if (state.stock.length) return { type: 'draw' };
+    if (state.waste.length && redealsLeft(state) > 0) {
+      const n = drawCount(state);
+      const playable = (c) =>
+        isKnown(c) &&
+        (canPlaceOnFoundation(c, state.foundations[foundationIndexFor(c)], foundationIndexFor(c)) ||
+          state.tableau.some((p) => canStackOnTableau(c, top(p))));
+      // Nach dem Umdrehen erreichbare Ablagekarten: jede n-te und die letzte
+      for (let p = n; ; p += n) {
+        const pos = Math.min(p, state.waste.length);
+        if (playable(state.waste[pos - 1])) return { type: 'redeal' };
+        if (pos >= state.waste.length) break;
+      }
+    }
+    return { type: 'none' };
+  }
+
   function foundationCount(state) {
     return state.foundations.reduce((n, f) => n + f.length, 0);
   }
@@ -341,6 +422,7 @@
     validateMove,
     applyMove,
     findAutoMove,
+    findHint,
     foundationCount,
     isWon,
     canAutoComplete,

@@ -164,3 +164,67 @@ test('Schwer: Ablagestapel darf nur zweimal umgedreht werden', () => {
   assert.strictEqual(v.redeals, 2);
   assert.ok(G.validateMove(v, { type: 'draw' }));
 });
+
+test('Tipp: Zielstapel zuerst, dann Aufdecken, Ablage, Ziehen, Umdrehen, nichts', () => {
+  // Ass auf dem Tableau -> Zielstapel
+  let s = empty();
+  s.tableau[0] = [card('S', 5, false), card('H', 1)];
+  s.tableau[1] = [card('C', 9)];
+  let h = G.findHint(s);
+  assert.strictEqual(h.type, 'move');
+  assert.deepStrictEqual(h.move.to, { pile: 'foundation', index: 1 });
+
+  // Reihe verschieben, die eine verdeckte Karte freigibt, schlägt Ablage -> Tableau
+  s = empty();
+  s.tableau[0] = [card('S', 5, false), card('D', 2, false), card('H', 8), card('C', 7)];
+  s.tableau[1] = [card('S', 9)];
+  s.tableau[2] = [card('C', 10)];
+  s.waste = [card('H', 9)];
+  h = G.findHint(s);
+  assert.strictEqual(h.reason, 'reveal');
+  assert.deepStrictEqual(h.move.from, { pile: 'tableau', index: 0, cardIndex: 2 });
+  assert.deepStrictEqual(h.move.to, { pile: 'tableau', index: 1 });
+
+  // Keine sinnlosen Züge: König ganz unten wird nicht auf einen leeren Stapel geschoben
+  s = empty();
+  s.tableau[0] = [card('S', 13), card('H', 12)];
+  s.stock = [card('C', 4, false)];
+  assert.strictEqual(G.findHint(s).type, 'draw');
+
+  // Stapel leer: Umdrehen nur, wenn danach eine Karte passt
+  s = empty();
+  s.tableau[0] = [card('S', 9)];
+  s.waste = [card('H', 8), card('C', 4), card('D', 3)];
+  assert.strictEqual(G.findHint(s).type, 'redeal');
+  s.waste = [card('C', 4), card('D', 3)];
+  assert.strictEqual(G.findHint(s).type, 'none');
+
+  // Bei 3 Karten nur jede dritte (und die letzte) Ablagekarte erreichbar
+  s = empty();
+  s.draw = 3;
+  s.tableau[0] = [card('S', 9)];
+  s.waste = [card('H', 8), card('C', 4), card('D', 3), card('C', 5)];
+  assert.strictEqual(G.findHint(s).type, 'none');
+  s.waste = [card('C', 4), card('D', 3), card('H', 8), card('C', 5)];
+  assert.strictEqual(G.findHint(s).type, 'redeal');
+
+  // Umdrehen verboten -> kein Tipp
+  s.maxRedeals = 2;
+  s.redeals = 2;
+  assert.strictEqual(G.findHint(s).type, 'none');
+});
+
+test('Tipp verrät keine verdeckten Karten und ist auf der publicView gleich', () => {
+  for (let seed = 1; seed <= 30; seed++) {
+    const st = G.deal(seed, seed % 2 ? 'easy' : 'hard');
+    for (let i = 0; i < 40; i++) {
+      const a = G.findHint(st);
+      const b = G.findHint(G.publicView(st));
+      assert.deepStrictEqual(a, b);
+      if (a.type === 'none') break;
+      // Tipp ist immer ein gültiger Zug
+      const r = G.applyMove(st, a.type === 'move' ? a.move : { type: 'draw' });
+      assert.ok(r.ok, r.error);
+    }
+  }
+});
