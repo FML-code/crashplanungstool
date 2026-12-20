@@ -137,3 +137,58 @@ test('Wer alle Karten ablegt, gewinnt sofort', async (t) => {
   a.ws.close();
   b.ws.close();
 });
+
+test('Eröffner legt die Schwierigkeit fest, änderbar nur zwischen den Runden', async (t) => {
+  const { server, wss, game } = await start(0);
+  const port = server.address().port;
+  t.after(() => {
+    wss.clients.forEach((c) => c.terminate());
+    server.close();
+  });
+  const a = client(port);
+  const b = client(port);
+  await Promise.all([a.open(), b.open()]);
+
+  a.send({ t: 'join', code: 'DIFF-1', name: 'A', difficulty: 'medium' });
+  const w = await a.next((m) => m.t === 'state' && m.status === 'waiting');
+  assert.strictEqual(w.difficulty, 'medium');
+
+  // Im Warteraum änderbar
+  a.send({ t: 'difficulty', level: 'hard' });
+  await a.next((m) => m.t === 'state' && m.difficulty === 'hard');
+
+  // Die Wahl des Beitretenden zählt nicht
+  b.send({ t: 'join', code: 'DIFF-1', name: 'B', difficulty: 'easy' });
+  const sb = await b.next((m) => m.t === 'state' && m.status === 'playing');
+  assert.strictEqual(sb.difficulty, 'hard');
+  assert.strictEqual(sb.you.view.draw, 3);
+  assert.strictEqual(sb.you.view.maxRedeals, 2);
+
+  // Während des Spiels nicht änderbar
+  b.send({ t: 'difficulty', level: 'easy' });
+  b.send({ t: 'move', move: { type: 'draw' }, seq: 1 });
+  const sb2 = await b.next((m) => m.t === 'state' && m.you.moves === 1);
+  assert.strictEqual(sb2.difficulty, 'hard');
+  assert.strictEqual(sb2.you.view.waste.length, 3);
+  assert.strictEqual(game.rooms.get('DIFF-1').difficulty, 'hard');
+
+  a.send({ t: 'resign' });
+  b.send({ t: 'resign' });
+  await a.next((m) => m.t === 'state' && m.status === 'over');
+
+  // Nach Spielende: Änderung setzt eine angefragte Revanche zurück
+  a.send({ t: 'rematch' });
+  await b.next((m) => m.t === 'state' && m.rematch.opp);
+  b.send({ t: 'difficulty', level: 'easy' });
+  const changed = await a.next((m) => m.t === 'state' && m.difficulty === 'easy');
+  assert.strictEqual(changed.rematch.you, false);
+
+  a.send({ t: 'rematch' });
+  b.send({ t: 'rematch' });
+  const r2 = await a.next((m) => m.t === 'state' && m.round === 2 && m.status === 'playing');
+  assert.strictEqual(r2.difficulty, 'easy');
+  assert.strictEqual(r2.you.view.draw, 1);
+  assert.strictEqual(r2.you.view.maxRedeals, null);
+  a.ws.close();
+  b.ws.close();
+});

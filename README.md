@@ -10,6 +10,16 @@ Klondike-Solitär als Online-WebApp – zwei Spieler treten direkt gegeneinander
 4. Wer nicht mehr weiterkommt, klickt **„Ich komme nicht weiter“**. Haben beide beendet, gewinnt, wer mehr Karten abgelegt hat; bei Gleichstand, wer diesen Stand früher erreicht hat.
 5. Danach kann per **Revanche** sofort eine neue Runde mit neuer Verteilung gestartet werden.
 
+### Schwierigkeit
+
+| Stufe | Regeln |
+|---|---|
+| **Leicht** | 1 Karte ziehen, Stapel beliebig oft umdrehen |
+| **Mittel** | 3 Karten ziehen, Stapel beliebig oft umdrehen |
+| **Schwer** | 3 Karten ziehen, Stapel nur 2× umdrehen |
+
+Wer das Spiel eröffnet, wählt die Stufe auf der Startseite; im Warteraum und vor jeder Revanche lässt sie sich noch ändern. Beide spielen immer mit derselben Stufe.
+
 Bedienung: Karten per Drag & Drop ziehen **oder antippen** – dann springt die Karte automatisch an den besten Platz (Zielstapel bevorzugt). Klick auf den Nachziehstapel bzw. Leertaste zieht eine Karte. Sind alle Karten aufgedeckt, erscheint „Automatisch beenden“.
 
 Den Spielstand des Gegners sieht man live als Mini-Spielfeld mit Fortschrittsbalken. Die Seite kann per Link `…/?code=TIGER42` geteilt werden; bei Verbindungsabbruch verbindet sich der Client automatisch neu und setzt das Spiel fort.
@@ -35,7 +45,7 @@ docker run -p 3000:3000 solitaer-duell
 
 | Datei | Inhalt |
 |---|---|
-| `public/game.js` | Spielregeln (Klondike, 1 Karte ziehen) – wird von Server **und** Browser genutzt |
+| `public/game.js` | Spielregeln (Klondike, inkl. Schwierigkeitsstufen) – wird von Server **und** Browser genutzt |
 | `server.js` | HTTP-Server für die statischen Dateien + WebSocket-Server (`/ws`) mit Räumen pro Code |
 | `public/client.js` | Oberfläche, Drag & Drop, Verbindung |
 | `public/faces.js` | Bilder für Bube, Dame und König (selbst gezeichnete SVGs) |

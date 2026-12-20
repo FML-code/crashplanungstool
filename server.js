@@ -66,7 +66,7 @@ function createGameServer() {
     room.result = null;
     room.rematch = new Set();
     for (const p of room.players) {
-      p.state = Game.deal(room.seed);
+      p.state = Game.deal(room.seed, room.difficulty);
       p.done = false;
       p.reachedAt = { 0: room.startedAt }; // Zeitpunkt, an dem eine Kartenzahl zum ersten Mal erreicht wurde
       p.finishedAt = null;
@@ -124,6 +124,7 @@ function createGameServer() {
         code: room.code,
         round: room.round,
         status: room.status,
+        difficulty: room.difficulty,
         startedAt: room.startedAt,
         now: Date.now(),
         slot,
@@ -146,7 +147,17 @@ function createGameServer() {
 
     let room = rooms.get(code);
     if (!room) {
-      room = { code, players: [], round: 0, status: 'waiting', result: null, rematch: new Set(), lastActivity: Date.now() };
+      // Wer das Spiel eröffnet, legt die Schwierigkeit fest
+      room = {
+        code,
+        players: [],
+        round: 0,
+        status: 'waiting',
+        difficulty: Game.normalizeDifficulty(msg.difficulty),
+        result: null,
+        rematch: new Set(),
+        lastActivity: Date.now(),
+      };
       rooms.set(code, room);
     }
 
@@ -215,6 +226,16 @@ function createGameServer() {
       player.done = true;
       player.finishedAt = Date.now();
       checkGameOver(room);
+      return broadcast(room);
+    }
+
+    if (msg.t === 'difficulty') {
+      // Nur vor dem Start oder zwischen zwei Runden änderbar; bereits angefragte Revanchen verfallen
+      if (room.status === 'playing') return;
+      const level = Game.normalizeDifficulty(msg.level);
+      if (level === room.difficulty) return;
+      room.difficulty = level;
+      room.rematch = new Set();
       return broadcast(room);
     }
 
