@@ -233,7 +233,7 @@
     }
     el.className = 'card ' + (G.isRed(card) ? 'red' : 'black') + (F.has(card) ? ' court' : '');
     const rk = G.RANK_LABELS[card.r];
-    const st = G.SUIT_SYMBOLS[card.s];
+    const st = F.suitSvg(card.s);
     el.innerHTML =
       `<div class="corner"><span class="rk">${rk}</span><span class="st">${st}</span></div>` +
       (F.has(card) ? F.markup(card) : '') +
@@ -283,7 +283,7 @@
     shown.forEach((card, i) => {
       const c = cardEl(card);
       c.style.top = '0';
-      if (fan) c.style.left = `calc(var(--cw) * ${(0.24 * i).toFixed(2)})`;
+      if (fan) c.style.left = `calc(var(--cw) * ${((container.classList.contains('compact') ? 0.6 : 0.24) * i).toFixed(2)})`;
       if (i === shown.length - 1) {
         c.dataset.pile = 'waste';
         if (interactive) c.classList.add('movable');
@@ -297,7 +297,7 @@
       const p = pileEl('foundation', fi, 'slot');
       p.style.gridColumn = String(4 + fi);
       p.style.gridRow = '1';
-      p.insertAdjacentHTML('beforeend', `<div class="slot-label">${G.SUIT_SYMBOLS[G.SUITS[fi]]}</div>`);
+      p.insertAdjacentHTML('beforeend', `<div class="slot-label">${F.suitSvg(G.SUITS[fi])}</div>`);
       const shownF = f.slice(-2);
       shownF.forEach((card, i) => {
         const c = cardEl(card);
@@ -318,7 +318,10 @@
       p.style.gridColumn = String(ti + 1);
       p.style.gridRow = '2';
       const upCount = pile.filter((c) => c.up).length;
-      const stepUp = upCount > 12 ? 0.2 : upCount > 9 ? 0.24 : 0.3;
+      // Kompakte (kleine) Karten weiter auffächern, damit Zahl und Farbe lesbar bleiben
+      const stepUp = container.classList.contains('compact')
+        ? upCount > 12 ? 0.36 : upCount > 9 ? 0.4 : 0.46
+        : upCount > 12 ? 0.2 : upCount > 9 ? 0.24 : 0.3;
       let offset = 0;
       pile.forEach((card, ci) => {
         const c = cardEl(card);
@@ -337,6 +340,21 @@
     });
   }
 
+  // Bei kleinen Karten (Handy) kompaktes Layout: Zahl und Farbe groß nebeneinander
+  const COMPACT_BELOW = 76;
+  function updateCompact() {
+    const board = $('#my-board');
+    const pile = board.querySelector('.pile');
+    if (!pile || !pile.offsetWidth) return false;
+    const compact = pile.offsetWidth < COMPACT_BELOW;
+    if (compact === board.classList.contains('compact')) return false;
+    board.classList.toggle('compact', compact);
+    return true;
+  }
+  window.addEventListener('resize', () => {
+    if (myView && !(drag && drag.started) && updateCompact()) renderBoard($('#my-board'), myView, true);
+  });
+
   let renderDeferred = false;
   function renderMine() {
     if (drag && drag.started) {
@@ -345,6 +363,7 @@
     }
     renderDeferred = false;
     renderBoard($('#my-board'), myView, true);
+    if (updateCompact()) renderBoard($('#my-board'), myView, true);
     const score = myView ? G.foundationCount(myView) : 0;
     $('#g-myscore').textContent = score;
     $('#my-progress').style.width = (score / 52) * 100 + '%';
@@ -474,7 +493,7 @@
   function startDrag() {
     drag.started = true;
     const ghost = document.createElement('div');
-    ghost.className = 'ghost';
+    ghost.className = 'ghost' + ($('#my-board').classList.contains('compact') ? ' compact' : '');
     const base = drag.nodes[0].getBoundingClientRect();
     // CSS-Variablen der Spielfläche übernehmen, damit Kartengröße passt
     ghost.style.setProperty('--cw', base.width + 'px');

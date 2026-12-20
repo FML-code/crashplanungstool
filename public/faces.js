@@ -192,9 +192,15 @@
     return `<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">${out}</svg>`;
   }
 
+  // Farbsymbol als SVG in Textfarbe: auf allen Geräten gleich groß und scharf (Schriftzeichen
+  // wie ♠ ♥ werden je nach Schrift/Emoji-Darstellung sehr unterschiedlich groß gezeichnet)
+  function suitSvg(s) {
+    return `<svg class="suit" viewBox="-10.5 -10.5 21 21" aria-hidden="true"><path d="${PIPS[s]}" fill="currentColor"/></svg>`;
+  }
+
   function markup(card) {
     return `<svg class="face" viewBox="0 0 100 140" aria-hidden="true"><use href="#${id(card)}"/></svg>`;
   }
 
-  return { has, id, sprite, markup };
+  return { has, id, sprite, markup, suitSvg };
 });

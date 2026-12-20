@@ -16,3 +16,12 @@ test('Genau Bube, Dame und König jeder Farbe haben ein Bild', () => {
   }
   assert.ok(!/undefined|NaN/.test(sprite));
 });
+
+test('Farbsymbole sind SVGs in Textfarbe', () => {
+  for (const s of ['S', 'H', 'D', 'C']) {
+    const svg = Faces.suitSvg(s);
+    assert.match(svg, /^<svg class="suit"/);
+    assert.match(svg, /fill="currentColor"/);
+    assert.match(svg, /<path d="M[^"]+"/);
+  }
+});
