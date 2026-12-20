@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Solitär-Duell</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Anmeldung -->
+  <section id="login" class="screen active">
+    <div class="login-card">
+      <h1><span class="logo">♠♥</span> Solitär-Duell</h1>
+      <p class="tagline">Klondike-Solitär im direkten Duell. Gleiche Karten, gleiche Chancen – wer räumt schneller ab?</p>
+      <form id="login-form" autocomplete="off">
+        <label>Dein Name
+          <input id="name" maxlength="20" required placeholder="z. B. Alex">
+        </label>
+        <label>Spiel-Code
+          <div class="code-row">
+            <input id="code" maxlength="20" required placeholder="z. B. TIGER42" pattern="[A-Za-z0-9_\-]{3,20}">
+            <button type="button" id="gen-code" class="secondary" title="Zufälligen Code erzeugen">🎲</button>
+          </div>
+        </label>
+        <button type="submit" class="primary">Spielen</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+      <details class="rules">
+        <summary>So funktioniert’s</summary>
+        <ul>
+          <li>Beide Spieler geben <b>denselben Code</b> ein. Sobald der zweite Spieler da ist, geht’s sofort los.</li>
+          <li>Beide bekommen <b>exakt dieselbe Kartenverteilung</b>.</li>
+          <li>Wer zuerst alle 52 Karten auf den Zielstapeln hat, gewinnt.</li>
+          <li>Kommst du nicht weiter, klicke auf <b>„Ich komme nicht weiter“</b>. Haben beide beendet, gewinnt, wer mehr Karten abgelegt hat (bei Gleichstand: wer diesen Stand früher erreicht hat).</li>
+          <li>Karten ziehen &amp; ablegen – oder einfach antippen, dann springt die Karte an den besten Platz.</li>
+        </ul>
+      </details>
+    </div>
+  </section>
+
+  <!-- Warten -->
+  <section id="waiting" class="screen">
+    <div class="login-card center">
+      <div class="spinner"></div>
+      <h2>Warte auf deinen Gegner …</h2>
+      <p>Teile diesen Code:</p>
+      <div class="big-code" id="wait-code"></div>
+      <div class="btn-row">
+        <button id="copy-link" class="secondary">Link kopieren</button>
+        <button class="secondary leave-btn">Abbrechen</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Spiel -->
+  <section id="game" class="screen">
+    <header class="topbar">
+      <div class="tb-left">
+        <span class="badge" title="Spiel-Code">Code <b id="g-code"></b></span>
+        <span class="badge" title="Spielzeit">⏱ <b id="g-timer">0:00</b></span>
+        <span class="badge" title="Züge">Züge <b id="g-moves">0</b></span>
+      </div>
+      <div class="scoreline">
+        <span class="me"><span id="g-myname"></span> <b id="g-myscore">0</b></span>
+        <span class="vs">:</span>
+        <span class="opp"><b id="g-oppscore">0</b> <span id="g-oppname"></span></span>
+      </div>
+      <div class="tb-right">
+        <button id="btn-auto" class="primary hidden">Automatisch beenden</button>
+        <button id="btn-resign" class="secondary">Ich komme nicht weiter</button>
+        <button class="secondary leave-btn" title="Spiel verlassen">✕</button>
+      </div>
+    </header>
+
+    <div class="game-layout">
+      <main class="my-area">
+        <div id="my-banner" class="banner hidden"></div>
+        <div id="my-board" class="board"></div>
+      </main>
+      <aside class="opp-area">
+        <div class="opp-head">
+          <span class="dot" id="opp-dot"></span>
+          <span id="opp-name">Gegner</span>
+          <span id="opp-status" class="opp-status"></span>
+        </div>
+        <div class="progress"><div id="opp-progress" class="bar"></div></div>
+        <div class="progress mine"><div id="my-progress" class="bar"></div></div>
+        <div class="opp-meta"><span id="opp-meta"></span></div>
+        <div id="opp-board" class="board mini"></div>
+      </aside>
+    </div>
+
+    <div id="overlay" class="overlay hidden">
+      <div class="result-card">
+        <div class="result-emoji" id="res-emoji"></div>
+        <h2 id="res-title"></h2>
+        <p id="res-text"></p>
+        <div class="res-scores" id="res-scores"></div>
+        <div class="btn-row">
+          <button id="btn-rematch" class="primary">Revanche</button>
+          <button class="secondary leave-btn">Verlassen</button>
+        </div>
+        <p id="res-hint" class="hint"></p>
+      </div>
+    </div>
+  </section>
+
+  <div id="conn" class="conn hidden">Verbindung verloren – verbinde neu …</div>
+  <div id="toast" class="toast"></div>
+
+  <script src="game.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>

@@ -1,0 +1,27 @@
+{
+  "name": "solitaer-duell",
+  "version": "1.0.0",
+  "description": "Klondike-Solitär im Online-Duell – Matching per Spiel-Code",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FML-code/crashplanungstool.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/FML-code/crashplanungstool/issues"
+  },
+  "homepage": "https://github.com/FML-code/crashplanungstool#readme",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

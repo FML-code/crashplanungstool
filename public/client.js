@@ -1,0 +1,561 @@
+/* Solitär-Duell – Browser-Client */
+(function () {
+  'use strict';
+  const G = window.SolitaireGame;
+  const $ = (sel) => document.querySelector(sel);
+
+  // ---------- Zustand ----------
+  let ws = null;
+  let code = null;
+  let name = null;
+  let joined = false;
+  let leaving = false;
+  let reconnectDelay = 500;
+  let reconnectTimer = null;
+
+  let drag = null; // laufender Drag-Vorgang
+  let server = null; // letzter Server-Zustand
+  let myView = null; // eigener (ggf. optimistisch aktualisierter) Spielstand
+  let seq = 0; // Nummer des zuletzt gesendeten Zuges
+  let syncSeq = true;
+  let round = 0;
+  let clockOffset = 0;
+
+  // ---------- Hilfsfunktionen ----------
+  function showScreen(id) {
+    document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
+  }
+
+  let toastTimer = null;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 1800);
+  }
+
+  function tokenKey(c) {
+    return 'solitaire-token-' + c;
+  }
+
+  function randomCode() {
+    const words = ['TIGER', 'FUCHS', 'ADLER', 'PANDA', 'WOLF', 'LUCHS', 'OTTER', 'BIBER', 'KOALA', 'RABE'];
+    const w = words[Math.floor(Math.random() * words.length)];
+    return w + Math.floor(10 + Math.random() * 90);
+  }
+
+  function shareLink() {
+    return location.origin + location.pathname + '?code=' + encodeURIComponent(code);
+  }
+
+  // ---------- Verbindung ----------
+  function connect() {
+    clearTimeout(reconnectTimer);
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    ws = new WebSocket(proto + '//' + location.host + '/ws');
+    ws.onopen = () => {
+      reconnectDelay = 500;
+      ws.send(JSON.stringify({ t: 'join', code, name, token: localStorage.getItem(tokenKey(code)) }));
+    };
+    ws.onmessage = (ev) => {
+      let msg;
+      try {
+        msg = JSON.parse(ev.data);
+      } catch {
+        return;
+      }
+      handle(msg);
+    };
+    ws.onclose = () => {
+      if (leaving) return;
+      if (!joined) {
+        // Verbindung vor erfolgreicher Anmeldung verloren
+        $('#login-error').textContent = $('#login-error').textContent || 'Keine Verbindung zum Server.';
+        showScreen('login');
+        return;
+      }
+      $('#conn').classList.remove('hidden');
+      reconnectTimer = setTimeout(connect, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 8000);
+    };
+  }
+
+  function send(msg) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  }
+
+  function leave() {
+    leaving = true;
+    joined = false;
+    clearTimeout(reconnectTimer);
+    if (ws) ws.close();
+    ws = null;
+    server = null;
+    myView = null;
+    $('#conn').classList.add('hidden');
+    $('#overlay').classList.add('hidden');
+    history.replaceState(null, '', location.pathname);
+    showScreen('login');
+  }
+
+  function handle(msg) {
+    switch (msg.t) {
+      case 'joined':
+        joined = true;
+        syncSeq = true;
+        code = msg.code;
+        localStorage.setItem(tokenKey(code), msg.token);
+        $('#conn').classList.add('hidden');
+        history.replaceState(null, '', '?code=' + encodeURIComponent(code));
+        break;
+      case 'state':
+        onState(msg);
+        break;
+      case 'rejected':
+        toast(msg.msg);
+        break;
+      case 'error':
+        if (!joined || msg.fatal) {
+          leaving = true;
+          $('#login-error').textContent = msg.msg;
+          if (ws) ws.close();
+          joined = false;
+          showScreen('login');
+        } else {
+          toast(msg.msg);
+        }
+        break;
+    }
+  }
+
+  function onState(msg) {
+    server = msg;
+    clockOffset = msg.now - Date.now();
+    if (syncSeq) {
+      seq = Math.max(seq, msg.ack || 0);
+      syncSeq = false;
+    }
+    if (msg.status === 'waiting') {
+      $('#wait-code').textContent = msg.code;
+      showScreen('waiting');
+      return;
+    }
+    // Neue Runde oder Server hat alle unsere Züge verarbeitet -> Serverstand übernehmen
+    if (msg.round !== round || (msg.ack || 0) >= seq || !myView) {
+      myView = msg.you.view;
+    }
+    round = msg.round;
+    showScreen('game');
+    renderAll();
+  }
+
+  // ---------- Züge ----------
+  function sendMove(move) {
+    if (!myView || !server || server.status !== 'playing' || server.you.done) return false;
+    const err = G.validateMove(myView, move);
+    if (err) return false;
+    G.applyMove(myView, move); // optimistisch
+    seq += 1;
+    send({ t: 'move', move, seq });
+    renderMine();
+    return true;
+  }
+
+  // ---------- Rendering ----------
+  const STEP_DOWN = 0.13;
+
+  function cardEl(card) {
+    const el = document.createElement('div');
+    if (!card.up || !card.s) {
+      el.className = 'card back';
+      return el;
+    }
+    el.className = 'card ' + (G.isRed(card) ? 'red' : 'black');
+    const rk = G.RANK_LABELS[card.r];
+    const st = G.SUIT_SYMBOLS[card.s];
+    el.innerHTML =
+      `<div class="corner"><span class="rk">${rk}</span><span class="st">${st}</span></div>` +
+      `<div class="big">${st}</div>` +
+      `<div class="corner br"><span class="rk">${rk}</span><span class="st">${st}</span></div>`;
+    el.title = G.cardLabel(card);
+    return el;
+  }
+
+  function pileEl(kind, index, extraClass) {
+    const el = document.createElement('div');
+    el.className = 'pile ' + kind + (extraClass ? ' ' + extraClass : '');
+    el.dataset.pile = kind;
+    if (index !== undefined) el.dataset.index = index;
+    return el;
+  }
+
+  function renderBoard(container, view, interactive) {
+    container.innerHTML = '';
+    if (!view) return;
+
+    // Nachziehstapel
+    const stock = pileEl('stock', undefined, 'slot');
+    stock.style.gridColumn = '1';
+    stock.style.gridRow = '1';
+    if (view.stock.length) {
+      const c = cardEl({ up: false });
+      c.style.top = '0';
+      stock.appendChild(c);
+    } else if (view.waste.length) {
+      stock.insertAdjacentHTML('beforeend', '<div class="slot-label">↻</div>');
+    }
+    container.appendChild(stock);
+
+    // Ablagestapel (oberste Karte)
+    const waste = pileEl('waste', undefined, 'slot');
+    waste.style.gridColumn = '2';
+    waste.style.gridRow = '1';
+    const shown = view.waste.slice(-2);
+    shown.forEach((card, i) => {
+      const c = cardEl(card);
+      c.style.top = '0';
+      if (i === shown.length - 1) {
+        c.dataset.pile = 'waste';
+        if (interactive) c.classList.add('movable');
+      }
+      waste.appendChild(c);
+    });
+    container.appendChild(waste);
+
+    // Zielstapel
+    view.foundations.forEach((f, fi) => {
+      const p = pileEl('foundation', fi, 'slot');
+      p.style.gridColumn = String(4 + fi);
+      p.style.gridRow = '1';
+      p.insertAdjacentHTML('beforeend', `<div class="slot-label">${G.SUIT_SYMBOLS[G.SUITS[fi]]}</div>`);
+      const shownF = f.slice(-2);
+      shownF.forEach((card, i) => {
+        const c = cardEl(card);
+        c.style.top = '0';
+        if (i === shownF.length - 1) {
+          c.dataset.pile = 'foundation';
+          c.dataset.index = fi;
+          if (interactive) c.classList.add('movable');
+        }
+        p.appendChild(c);
+      });
+      container.appendChild(p);
+    });
+
+    // Tableau
+    view.tableau.forEach((pile, ti) => {
+      const p = pileEl('tableau', ti, pile.length ? '' : 'slot');
+      p.style.gridColumn = String(ti + 1);
+      p.style.gridRow = '2';
+      const upCount = pile.filter((c) => c.up).length;
+      const stepUp = upCount > 12 ? 0.2 : upCount > 9 ? 0.24 : 0.3;
+      let offset = 0;
+      pile.forEach((card, ci) => {
+        const c = cardEl(card);
+        c.style.top = `calc(var(--cw) * ${offset.toFixed(3)})`;
+        if (card.up && card.s) {
+          c.dataset.pile = 'tableau';
+          c.dataset.index = ti;
+          c.dataset.cardIndex = ci;
+          if (interactive) c.classList.add('movable');
+        }
+        p.appendChild(c);
+        if (ci < pile.length - 1) offset += card.up ? stepUp : STEP_DOWN;
+      });
+      p.style.height = `calc(var(--ch) + var(--cw) * ${offset.toFixed(3)})`;
+      container.appendChild(p);
+    });
+  }
+
+  let renderDeferred = false;
+  function renderMine() {
+    if (drag && drag.started) {
+      renderDeferred = true;
+      return;
+    }
+    renderDeferred = false;
+    renderBoard($('#my-board'), myView, true);
+    const score = myView ? G.foundationCount(myView) : 0;
+    $('#g-myscore').textContent = score;
+    $('#my-progress').style.width = (score / 52) * 100 + '%';
+    $('#g-moves').textContent = myView ? myView.moves : 0;
+    const canAuto = myView && server && server.status === 'playing' && !server.you.done && G.canAutoComplete(myView);
+    $('#btn-auto').classList.toggle('hidden', !canAuto);
+  }
+
+  function renderAll() {
+    if (!server) return;
+    const s = server;
+    $('#g-code').textContent = s.code;
+    $('#g-myname').textContent = s.you.name;
+    renderMine();
+
+    const opp = s.opp || {};
+    $('#g-oppname').textContent = opp.name || 'Gegner';
+    $('#opp-name').textContent = opp.name || 'Gegner';
+    $('#g-oppscore').textContent = opp.score || 0;
+    $('#opp-progress').style.width = ((opp.score || 0) / 52) * 100 + '%';
+    $('#opp-dot').classList.toggle('on', !!opp.connected);
+    let status = opp.connected ? 'online' : 'getrennt';
+    if (opp.done) status = opp.score === 52 ? 'fertig!' : 'hat beendet';
+    $('#opp-status').textContent = status;
+    $('#opp-meta').textContent = `${opp.name || 'Gegner'}: ${opp.score || 0}/52 · Du: ${s.you.score || 0}/52 · ${opp.moves || 0} Züge (Gegner)`;
+    renderBoard($('#opp-board'), opp.view, false);
+
+    // Banner
+    const banner = $('#my-banner');
+    if (s.status === 'playing' && s.you.done) {
+      banner.textContent = `Du hast mit ${s.you.score} Karten beendet. Warte, bis ${opp.name || 'dein Gegner'} fertig ist …`;
+      banner.classList.remove('hidden');
+    } else if (s.status === 'playing' && opp.done) {
+      banner.textContent = `${opp.name} hat mit ${opp.score} Karten beendet. Schaffst du mehr?`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+    $('#btn-resign').disabled = s.status !== 'playing' || s.you.done;
+
+    renderResult();
+  }
+
+  function renderResult() {
+    const s = server;
+    const ov = $('#overlay');
+    if (s.status !== 'over' || !s.result) {
+      ov.classList.add('hidden');
+      return;
+    }
+    const r = s.result;
+    const myName = s.you.name;
+    const oppName = (s.opp && s.opp.name) || 'Gegner';
+    const won = r.winner === s.slot;
+    const draw = r.winner === null;
+    $('#res-emoji').textContent = draw ? '🤝' : won ? '🏆' : '😕';
+    $('#res-title').textContent = draw ? 'Unentschieden!' : won ? 'Du hast gewonnen!' : `${oppName} hat gewonnen`;
+    const winnerName = won ? myName : oppName;
+    const texts = {
+      complete: `${winnerName} hat alle 52 Karten abgelegt.`,
+      score: `${winnerName} hat mehr Karten auf den Zielstapeln.`,
+      time: `Gleich viele Karten – ${winnerName} war schneller.`,
+      draw: 'Gleich viele Karten, gleich schnell.',
+    };
+    $('#res-text').textContent = texts[r.reason] || '';
+    $('#res-scores').textContent = `${myName} ${r.scores[s.slot]} : ${r.scores[1 - s.slot]} ${oppName}`;
+    const rb = $('#btn-rematch');
+    rb.disabled = s.rematch.you;
+    rb.textContent = s.rematch.you ? 'Warte auf Gegner …' : 'Revanche';
+    $('#res-hint').textContent = s.rematch.opp && !s.rematch.you ? `${oppName} möchte eine Revanche!` : '';
+    ov.classList.remove('hidden');
+  }
+
+  function tickTimer() {
+    if (server && server.startedAt && server.status !== 'waiting') {
+      if (server.status === 'playing') {
+        const secs = Math.max(0, Math.floor((Date.now() + clockOffset - server.startedAt) / 1000));
+        $('#g-timer').textContent = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+      }
+    }
+  }
+  setInterval(tickTimer, 500);
+
+  // ---------- Eingabe: Ziehen & Antippen ----------
+  function sourceFromCard(el) {
+    const pile = el.dataset.pile;
+    if (!pile) return null;
+    const from = { pile };
+    if (el.dataset.index !== undefined) from.index = Number(el.dataset.index);
+    if (el.dataset.cardIndex !== undefined) from.cardIndex = Number(el.dataset.cardIndex);
+    return from;
+  }
+
+  function shake(el) {
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+  }
+
+  $('#my-board').addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !myView) return;
+    const stockEl = e.target.closest('.pile.stock');
+    if (stockEl) {
+      e.preventDefault();
+      sendMove({ type: 'draw' });
+      return;
+    }
+    const cardNode = e.target.closest('.card.movable');
+    if (!cardNode) return;
+    e.preventDefault();
+    const from = sourceFromCard(cardNode);
+    const cards = G.getMovingCards(myView, from);
+    if (!cards) return;
+    const pileNode = cardNode.parentElement;
+    let nodes = [cardNode];
+    if (from.pile === 'tableau') {
+      nodes = Array.from(pileNode.children).filter((n) => n.dataset.cardIndex !== undefined && Number(n.dataset.cardIndex) >= from.cardIndex);
+    }
+    const rect = cardNode.getBoundingClientRect();
+    drag = { from, nodes, startX: e.clientX, startY: e.clientY, dx: e.clientX - rect.left, dy: e.clientY - rect.top, started: false, ghost: null, cardNode, pointerId: e.pointerId };
+  });
+
+  function startDrag() {
+    drag.started = true;
+    const ghost = document.createElement('div');
+    ghost.className = 'ghost';
+    const base = drag.nodes[0].getBoundingClientRect();
+    // CSS-Variablen der Spielfläche übernehmen, damit Kartengröße passt
+    ghost.style.setProperty('--cw', base.width + 'px');
+    ghost.style.setProperty('--ch', base.height + 'px');
+    ghost.style.width = base.width + 'px';
+    for (const n of drag.nodes) {
+      const r = n.getBoundingClientRect();
+      const clone = n.cloneNode(true);
+      clone.style.top = r.top - base.top + 'px';
+      clone.style.width = r.width + 'px';
+      clone.style.height = r.height + 'px';
+      clone.style.fontSize = getComputedStyle(n).fontSize;
+      ghost.appendChild(clone);
+      n.classList.add('dragging-src');
+    }
+    document.body.appendChild(ghost);
+    drag.ghost = ghost;
+    drag.w = base.width;
+    drag.h = base.height;
+  }
+
+  function dropCandidates(d) {
+    const moves = [];
+    document.querySelectorAll('#my-board .pile.tableau, #my-board .pile.foundation').forEach((p) => {
+      const to = { pile: p.dataset.pile, index: Number(p.dataset.index) };
+      const move = { type: 'move', from: d.from, to };
+      if (!G.validateMove(myView, move)) moves.push({ move, el: p });
+    });
+    return moves;
+  }
+
+  function bestDrop(d, x, y) {
+    const left = x - d.dx;
+    const topY = y - d.dy;
+    let best = null;
+    let bestArea = 0;
+    for (const c of dropCandidates(d)) {
+      const r = c.el.getBoundingClientRect();
+      const w = Math.min(left + d.w, r.right) - Math.max(left, r.left);
+      const h = Math.min(topY + d.h, r.bottom) - Math.max(topY, r.top);
+      const area = w > 0 && h > 0 ? w * h : 0;
+      if (area > bestArea) {
+        bestArea = area;
+        best = c;
+      }
+    }
+    return best;
+  }
+
+  let hintEl = null;
+  function setHint(el) {
+    if (hintEl === el) return;
+    if (hintEl) hintEl.classList.remove('drop-hint');
+    hintEl = el;
+    if (hintEl) hintEl.classList.add('drop-hint');
+  }
+
+  window.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.started) {
+      if (Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 6) return;
+      startDrag();
+    }
+    drag.ghost.style.transform = `translate(${e.clientX - drag.dx}px, ${e.clientY - drag.dy}px)`;
+    const b = bestDrop(drag, e.clientX, e.clientY);
+    setHint(b ? b.el : null);
+  });
+
+  function endDrag(e, cancelled) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const d = drag;
+    drag = null;
+    setHint(null);
+    if (!d.started) {
+      if (cancelled) return;
+      // Antippen: automatisch bestes Ziel wählen
+      const move = G.findAutoMove(myView, d.from);
+      if (!move || !sendMove(move)) shake(d.cardNode);
+      return;
+    }
+    const b = cancelled ? null : bestDrop(d, e.clientX, e.clientY);
+    d.ghost.remove();
+    d.nodes.forEach((n) => n.classList.remove('dragging-src'));
+    if (b && sendMove(b.move)) return;
+    if (renderDeferred) renderMine();
+  }
+  window.addEventListener('pointerup', (e) => endDrag(e, false));
+  window.addEventListener('pointercancel', (e) => endDrag(e, true));
+
+  // ---------- Buttons ----------
+  $('#login-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    name = $('#name').value.trim();
+    code = $('#code').value.trim().toUpperCase();
+    if (!name || !code) return;
+    localStorage.setItem('solitaire-name', name);
+    $('#login-error').textContent = '';
+    leaving = false;
+    joined = false;
+    round = 0;
+    seq = 0;
+    myView = null;
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+    }
+    connect();
+  });
+
+  $('#gen-code').addEventListener('click', () => {
+    $('#code').value = randomCode();
+  });
+
+  $('#copy-link').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(shareLink());
+      toast('Link kopiert!');
+    } catch {
+      toast(shareLink());
+    }
+  });
+
+  document.querySelectorAll('.leave-btn').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (server && server.status === 'playing' && !confirm('Spiel wirklich verlassen? Du kannst mit demselben Code zurückkehren.')) return;
+      leave();
+    })
+  );
+
+  $('#btn-resign').addEventListener('click', () => {
+    if (!confirm('Wirklich beenden? Deine abgelegten Karten werden gewertet, du kannst danach nicht weiterspielen.')) return;
+    send({ t: 'resign' });
+  });
+
+  $('#btn-auto').addEventListener('click', () => {
+    seq += 1;
+    send({ t: 'autocomplete', seq });
+  });
+
+  $('#btn-rematch').addEventListener('click', () => send({ t: 'rematch' }));
+
+  // Tastatur: Leertaste = Karte ziehen
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && $('#game').classList.contains('active') && document.activeElement === document.body) {
+      e.preventDefault();
+      sendMove({ type: 'draw' });
+    }
+  });
+
+  // ---------- Start ----------
+  const params = new URLSearchParams(location.search);
+  $('#name').value = localStorage.getItem('solitaire-name') || '';
+  if (params.get('code')) $('#code').value = params.get('code').toUpperCase();
+  if ($('#name').value && $('#code').value) $('#code').focus();
+  else if ($('#name').value) $('#code').focus();
+  else $('#name').focus();
+})();

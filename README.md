@@ -1,0 +1,45 @@
+# Solitär-Duell
+
+Klondike-Solitär als Online-WebApp – zwei Spieler treten direkt gegeneinander an.
+
+## So wird gespielt
+
+1. Beide Spieler öffnen die Seite, geben ihren **Namen** und **denselben Spiel-Code** ein (z. B. `TIGER42`, 3–20 Zeichen).
+2. Sobald der zweite Spieler beitritt, startet das Spiel **sofort** – beide bekommen **exakt dieselbe Kartenverteilung**.
+3. Wer zuerst alle 52 Karten auf den Zielstapeln hat, gewinnt.
+4. Wer nicht mehr weiterkommt, klickt **„Ich komme nicht weiter“**. Haben beide beendet, gewinnt, wer mehr Karten abgelegt hat; bei Gleichstand, wer diesen Stand früher erreicht hat.
+5. Danach kann per **Revanche** sofort eine neue Runde mit neuer Verteilung gestartet werden.
+
+Bedienung: Karten per Drag & Drop ziehen **oder antippen** – dann springt die Karte automatisch an den besten Platz (Zielstapel bevorzugt). Klick auf den Nachziehstapel bzw. Leertaste zieht eine Karte. Sind alle Karten aufgedeckt, erscheint „Automatisch beenden“.
+
+Den Spielstand des Gegners sieht man live als Mini-Spielfeld mit Fortschrittsbalken. Die Seite kann per Link `…/?code=TIGER42` geteilt werden; bei Verbindungsabbruch verbindet sich der Client automatisch neu und setzt das Spiel fort.
+
+## Starten
+
+```bash
+npm install
+npm start          # http://localhost:3000  (Port über PORT änderbar)
+npm test           # Spiellogik- und Server-Tests
+```
+
+Mit Docker:
+
+```bash
+docker build -t solitaer-duell .
+docker run -p 3000:3000 solitaer-duell
+```
+
+> Die App braucht einen dauerhaft laufenden Node-Prozess mit WebSockets (z. B. Render, Fly.io, Railway, eigener Server/VPS). Rein serverlose Plattformen ohne WebSocket-Support eignen sich nicht.
+
+## Aufbau
+
+| Datei | Inhalt |
+|---|---|
+| `public/game.js` | Spielregeln (Klondike, 1 Karte ziehen) – wird von Server **und** Browser genutzt |
+| `server.js` | HTTP-Server für die statischen Dateien + WebSocket-Server (`/ws`) mit Räumen pro Code |
+| `public/client.js` | Oberfläche, Drag & Drop, Verbindung |
+| `public/index.html`, `public/style.css` | Layout (Desktop & Mobil) |
+
+Der Server ist maßgeblich: Er mischt mit einem gemeinsamen Seed, prüft jeden Zug und schickt den Clients nur die aufgedeckten Karten – verdeckte Karten lassen sich also nicht im Browser auslesen. Der Client führt Züge zusätzlich sofort lokal aus, damit sich das Spiel ohne Verzögerung anfühlt.
+
+Räume liegen im Arbeitsspeicher; ein Raum ohne verbundene Spieler wird nach 30 Minuten gelöscht.
