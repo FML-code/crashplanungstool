@@ -192,3 +192,40 @@ test('Eröffner legt die Schwierigkeit fest, änderbar nur zwischen den Runden',
   a.ws.close();
   b.ws.close();
 });
+
+test('Kartenglück wird vom Eröffner gewählt und bestimmt die Verteilung', async (t) => {
+  const D = require('../deals.js');
+  const { server, wss, game } = await start(0);
+  const port = server.address().port;
+  t.after(() => {
+    wss.clients.forEach((c) => c.terminate());
+    server.close();
+  });
+  const a = client(port);
+  const b = client(port);
+  await Promise.all([a.open(), b.open()]);
+
+  a.send({ t: 'join', code: 'LUCK-1', name: 'A', difficulty: 'easy', luck: 'good' });
+  const w = await a.next((m) => m.t === 'state' && m.status === 'waiting');
+  assert.strictEqual(w.luck, 'good');
+  b.send({ t: 'join', code: 'LUCK-1', name: 'B', luck: 'bad' });
+  const sb = await b.next((m) => m.t === 'state' && m.status === 'playing');
+  assert.strictEqual(sb.luck, 'good');
+  const room = game.rooms.get('LUCK-1');
+  assert.strictEqual(D.playability(G.deal(room.seed, room.difficulty)), 52, 'günstige Verteilung');
+
+  // Während des Spiels nicht änderbar, danach schon
+  a.send({ t: 'luck', level: 'bad' });
+  a.send({ t: 'resign' });
+  b.send({ t: 'resign' });
+  const over = await a.next((m) => m.t === 'state' && m.status === 'over');
+  assert.strictEqual(over.luck, 'good');
+  a.send({ t: 'luck', level: 'bad' });
+  await b.next((m) => m.t === 'state' && m.luck === 'bad');
+  a.send({ t: 'rematch' });
+  b.send({ t: 'rematch' });
+  await a.next((m) => m.t === 'state' && m.round === 2 && m.status === 'playing');
+  assert.ok(D.playability(G.deal(room.seed, room.difficulty)) < 10, 'ungünstige Verteilung');
+  a.ws.close();
+  b.ws.close();
+});

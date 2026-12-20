@@ -85,7 +85,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 .diff-picker button[aria-checked="true"] { background: var(--accent); color: #3a2a00; }
 .diff-picker button:disabled { opacity: 0.6; }
 .diff-picker button[aria-checked="true"]:disabled { opacity: 1; }
-.diff-picker.light { background: #eee; margin-bottom: 18px; }
+.diff-picker.light { background: #eee; margin-bottom: 12px; }
+.diff-picker.light + .btn-row { margin-top: 18px; }
 .diff-picker.light button { color: var(--ink); }
 .diff-picker.light button:hover:not(:disabled):not([aria-checked="true"]) { background: rgba(0, 0, 0, 0.06); }
 .diff-desc { opacity: 0.8; font-size: 0.82rem; min-height: 1.1em; }

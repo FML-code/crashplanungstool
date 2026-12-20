@@ -24,7 +24,8 @@
   let round = 0;
   let clockOffset = 0;
   let loginDifficulty = G.normalizeDifficulty(localStorage.getItem('solitaire-difficulty'));
-  let diffNotice = false; // nach dem Beitritt einmal melden, falls der Raum eine andere Stufe hat
+  let loginLuck = G.normalizeLuck(localStorage.getItem('solitaire-luck'));
+  let diffNotice = false; // nach dem Beitritt einmal melden, falls der Raum andere Einstellungen hat
 
   // ---------- Hilfsfunktionen ----------
   function showScreen(id) {
@@ -58,10 +59,18 @@
     return G.DIFFICULTIES[G.normalizeDifficulty(level)].desc;
   }
 
-  // Auswahl der Schwierigkeit als Umschalter mit drei Knöpfen
-  function buildPicker(el, onPick) {
+  function luckLabel(level) {
+    return G.LUCK[G.normalizeLuck(level)].label;
+  }
+
+  function luckDesc(level) {
+    return G.LUCK[G.normalizeLuck(level)].desc;
+  }
+
+  // Auswahl (Schwierigkeit oder Kartenglück) als Umschalter mit drei Knöpfen
+  function buildPicker(el, defs, onPick) {
     el.innerHTML = '';
-    for (const [key, d] of Object.entries(G.DIFFICULTIES)) {
+    for (const [key, d] of Object.entries(defs)) {
       const b = document.createElement('button');
       b.type = 'button';
       b.dataset.level = key;
@@ -88,7 +97,7 @@
     ws = new WebSocket(proto + '//' + location.host + '/ws');
     ws.onopen = () => {
       reconnectDelay = 500;
-      ws.send(JSON.stringify({ t: 'join', code, name, difficulty: loginDifficulty, token: localStorage.getItem(tokenKey(code)) }));
+      ws.send(JSON.stringify({ t: 'join', code, name, difficulty: loginDifficulty, luck: loginLuck, token: localStorage.getItem(tokenKey(code)) }));
     };
     ws.onmessage = (ev) => {
       let msg;
@@ -164,10 +173,11 @@
   function onState(msg) {
     const prev = server;
     server = msg;
-    if (diffNotice && msg.difficulty !== loginDifficulty) {
-      toast(`Dieses Spiel läuft auf „${diffLabel(msg.difficulty)}“ – das hat der Eröffner festgelegt.`);
-    } else if (prev && prev.difficulty !== msg.difficulty && msg.status !== 'playing') {
-      toast(`Schwierigkeit geändert: ${diffLabel(msg.difficulty)}`);
+    if (diffNotice && (msg.difficulty !== loginDifficulty || msg.luck !== loginLuck)) {
+      toast(`Dieses Spiel läuft auf „${diffLabel(msg.difficulty)}“ mit Kartenglück „${luckLabel(msg.luck)}“ – das hat der Eröffner festgelegt.`);
+    } else if (prev && msg.status !== 'playing') {
+      if (prev.difficulty !== msg.difficulty) toast(`Schwierigkeit geändert: ${diffLabel(msg.difficulty)}`);
+      else if (prev.luck !== msg.luck) toast(`Kartenglück geändert: ${luckLabel(msg.luck)}`);
     }
     diffNotice = false;
     clockOffset = msg.now - Date.now();
@@ -179,6 +189,8 @@
       $('#wait-code').textContent = msg.code;
       setPicker($('#wait-diff'), msg.difficulty);
       $('#wait-diff-desc').textContent = diffDesc(msg.difficulty);
+      setPicker($('#wait-luck'), msg.luck);
+      $('#wait-luck-desc').textContent = luckDesc(msg.luck);
       showScreen('waiting');
       return;
     }
@@ -345,8 +357,8 @@
     if (!server) return;
     const s = server;
     $('#g-code').textContent = s.code;
-    $('#g-diff').textContent = diffLabel(s.difficulty);
-    $('#g-diff').title = 'Schwierigkeit: ' + diffDesc(s.difficulty);
+    $('#g-diff').textContent = `${diffLabel(s.difficulty)} · Glück: ${luckLabel(s.luck)}`;
+    $('#g-diff').title = `Schwierigkeit: ${diffDesc(s.difficulty)}\nKartenglück: ${luckDesc(s.luck)}`;
     $('#g-myname').textContent = s.you.name;
     renderMine();
 
@@ -402,6 +414,7 @@
     $('#res-text').textContent = texts[r.reason] || '';
     $('#res-scores').textContent = `${myName} ${r.scores[s.slot]} : ${r.scores[1 - s.slot]} ${oppName}`;
     setPicker($('#res-diff'), s.difficulty);
+    setPicker($('#res-luck'), s.luck);
     const rb = $('#btn-rematch');
     rb.disabled = s.rematch.you;
     rb.textContent = s.rematch.you ? 'Warte auf Gegner …' : 'Revanche';
@@ -619,11 +632,22 @@
     setPicker($('#login-diff'), level);
     $('#login-diff-desc').textContent = diffDesc(level) + ' – gilt, wenn du das Spiel eröffnest.';
   }
-  buildPicker($('#login-diff'), pickLoginDifficulty);
+  function pickLoginLuck(level) {
+    loginLuck = level;
+    localStorage.setItem('solitaire-luck', level);
+    setPicker($('#login-luck'), level);
+    $('#login-luck-desc').textContent = luckDesc(level) + '.';
+  }
+  buildPicker($('#login-diff'), G.DIFFICULTIES, pickLoginDifficulty);
   pickLoginDifficulty(loginDifficulty);
+  buildPicker($('#login-luck'), G.LUCK, pickLoginLuck);
+  pickLoginLuck(loginLuck);
   const changeRoomDifficulty = (level) => send({ t: 'difficulty', level });
-  buildPicker($('#wait-diff'), changeRoomDifficulty);
-  buildPicker($('#res-diff'), changeRoomDifficulty);
+  const changeRoomLuck = (level) => send({ t: 'luck', level });
+  buildPicker($('#wait-diff'), G.DIFFICULTIES, changeRoomDifficulty);
+  buildPicker($('#res-diff'), G.DIFFICULTIES, changeRoomDifficulty);
+  buildPicker($('#wait-luck'), G.LUCK, changeRoomLuck);
+  buildPicker($('#res-luck'), G.LUCK, changeRoomLuck);
 
   // ---------- Start ----------
   const params = new URLSearchParams(location.search);

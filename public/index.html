@@ -28,6 +28,11 @@
           <div class="diff-picker" id="login-diff" role="radiogroup" aria-label="Schwierigkeit"></div>
           <small class="diff-desc" id="login-diff-desc"></small>
         </div>
+        <div class="field">
+          <span>Kartenglück</span>
+          <div class="diff-picker" id="login-luck" role="radiogroup" aria-label="Kartenglück"></div>
+          <small class="diff-desc" id="login-luck-desc"></small>
+        </div>
         <button type="submit" class="primary">Spielen</button>
         <p id="login-error" class="error" role="alert"></p>
       </form>
@@ -40,6 +45,7 @@
           <li>Kommst du nicht weiter, klicke auf <b>„Ich komme nicht weiter“</b>. Haben beide beendet, gewinnt, wer mehr Karten abgelegt hat (bei Gleichstand: wer diesen Stand früher erreicht hat).</li>
           <li>Karten ziehen &amp; ablegen – oder einfach antippen, dann springt die Karte an den besten Platz.</li>
           <li><b>Schwierigkeit:</b> Leicht = 1 Karte ziehen, beliebig oft umdrehen · Mittel = 3 Karten ziehen · Schwer = 3 Karten ziehen, der Stapel darf nur 2× umgedreht werden. Wer das Spiel eröffnet, legt sie fest; vor jeder Revanche kann sie geändert werden.</li>
+          <li><b>Kartenglück:</b> Gut = der Server wählt eine günstige Verteilung und prüft, dass sie lösbar ist · Zufällig = normal gemischt · Schlecht = eine ungünstige Verteilung, bei der Asse und kleine Karten tief liegen. Beide bekommen weiterhin dieselben Karten.</li>
         </ul>
       </details>
     </div>
@@ -55,6 +61,9 @@
       <p class="diff-label">Schwierigkeit</p>
       <div class="diff-picker" id="wait-diff" role="radiogroup" aria-label="Schwierigkeit"></div>
       <p class="diff-desc" id="wait-diff-desc"></p>
+      <p class="diff-label">Kartenglück</p>
+      <div class="diff-picker" id="wait-luck" role="radiogroup" aria-label="Kartenglück"></div>
+      <p class="diff-desc" id="wait-luck-desc"></p>
       <div class="btn-row">
         <button id="copy-link" class="secondary">Link kopieren</button>
         <button class="secondary leave-btn">Abbrechen</button>
@@ -109,6 +118,8 @@
         <div class="res-scores" id="res-scores"></div>
         <p class="diff-label">Schwierigkeit der nächsten Runde</p>
         <div class="diff-picker light" id="res-diff" role="radiogroup" aria-label="Schwierigkeit der nächsten Runde"></div>
+        <p class="diff-label">Kartenglück der nächsten Runde</p>
+        <div class="diff-picker light" id="res-luck" role="radiogroup" aria-label="Kartenglück der nächsten Runde"></div>
         <div class="btn-row">
           <button id="btn-rematch" class="primary">Revanche</button>
           <button class="secondary leave-btn">Verlassen</button>

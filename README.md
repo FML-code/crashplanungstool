@@ -20,6 +20,18 @@ Klondike-Solitär als Online-WebApp – zwei Spieler treten direkt gegeneinander
 
 Wer das Spiel eröffnet, wählt die Stufe auf der Startseite; im Warteraum und vor jeder Revanche lässt sie sich noch ändern. Beide spielen immer mit derselben Stufe.
 
+### Kartenglück
+
+Unabhängig von den Regeln lässt sich einstellen, wie günstig die Karten verteilt werden:
+
+| Kartenglück | Verteilung |
+|---|---|
+| **Gut** | günstig; der Server prüft, dass sie unter den gewählten Regeln lösbar ist |
+| **Zufällig** | normal gemischt |
+| **Schlecht** | ungünstig: Asse und kleine Karten liegen tief, nicht immer lösbar |
+
+Dazu spielt der Server (`deals.js`) vor jeder Runde 60 zufällige Verteilungen mit einem einfachen „gierigen“ Spieler ohne Zurückgehen durch und zählt, wie viele Karten dieser ablegt. *Gut* nimmt eine Verteilung, die schon dieser Spieler gewinnt. Gibt es keine (auf *Schwer* der Normalfall), prüft ein vollständiger Löser die besten Kandidaten. *Schlecht* nimmt die Verteilung, bei der der gierige Spieler am wenigsten schafft. Auf *Leicht* und *Mittel* ist *Gut* immer nachweislich lösbar. Auf *Schwer* gelingt der Nachweis in über 99 % der Runden; sonst wird die günstigste gefundene Verteilung genommen. Die Auswahl dauert meist unter 50 ms, in seltenen Fällen auf *Schwer* bis etwa 0,4 s. Beide Spieler bekommen weiterhin exakt dieselben Karten.
+
 Bedienung: Karten per Drag & Drop ziehen **oder antippen** – dann springt die Karte automatisch an den besten Platz (Zielstapel bevorzugt). Klick auf den Nachziehstapel bzw. Leertaste zieht eine Karte. Sind alle Karten aufgedeckt, erscheint „Automatisch beenden“.
 
 Den Spielstand des Gegners sieht man live als Mini-Spielfeld mit Fortschrittsbalken. Die Seite kann per Link `…/?code=TIGER42` geteilt werden; bei Verbindungsabbruch verbindet sich der Client automatisch neu und setzt das Spiel fort.
@@ -46,6 +58,7 @@ docker run -p 3000:3000 solitaer-duell
 | Datei | Inhalt |
 |---|---|
 | `public/game.js` | Spielregeln (Klondike, inkl. Schwierigkeitsstufen) – wird von Server **und** Browser genutzt |
+| `deals.js` | Auswahl der Verteilung nach Kartenglück (gieriger Spieler + Löser), nur auf dem Server |
 | `server.js` | HTTP-Server für die statischen Dateien + WebSocket-Server (`/ws`) mit Räumen pro Code |
 | `public/client.js` | Oberfläche, Drag & Drop, Verbindung |
 | `public/faces.js` | Bilder für Bube, Dame und König (selbst gezeichnete SVGs) |
